@@ -1,0 +1,6 @@
+{
+  "name": "Ghost Paper",
+  "description": "Secure, Resilient and Traceable Examination Ecosystem — Admin, Trustee Quorum, Examination Centre & Offline Retrieval Portal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
