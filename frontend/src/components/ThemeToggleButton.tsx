@@ -15,9 +15,9 @@ export function ThemeToggleButton() {
       className="gp-pop-btn h-9 w-9 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-[var(--gp-text)] flex items-center justify-center shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)]"
     >
       {isDark ? (
-        <Sun className="w-4 h-4 text-[var(--gp-accent)]" />
+        <Sun className="w-4 h-4 text-[var(--gp-accent-ink)]" />
       ) : (
-        <Moon className="w-4 h-4 text-[var(--gp-accent)]" />
+        <Moon className="w-4 h-4 text-[var(--gp-accent-ink)]" />
       )}
     </button>
   );

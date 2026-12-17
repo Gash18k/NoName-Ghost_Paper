@@ -77,6 +77,15 @@ export interface SystemStatusResponse {
 
 export interface AuthStatusResponse {
   hasRegisteredUsers: boolean;
+  hasAdmin: boolean;
+}
+
+export interface AdminTrusteeRecord {
+  user_id: string;
+  name: string;
+  email: string;
+  trustee_id: number | null;
+  created_at: string;
 }
 
 export interface OverviewResponse {
@@ -199,24 +208,44 @@ export const secureApi = {
     return secureRequest<AuthStatusResponse>('/api/auth/status');
   },
 
-  async register(params: {
-    name: string;
-    email: string;
-    password: string;
-    role: UserRole;
-    trustee_id?: number;
-    centre_id?: string;
-    institution_name?: string;
-    institution_type?: InstitutionType;
-  }) {
+  async bootstrapAdmin(params: { name: string; email: string; password: string }) {
     const result = await secureRequest<{
       success: boolean;
       token: string;
       user: SecureUser;
-    }>('/api/auth/register', 'POST', params);
+    }>('/api/auth/bootstrap-admin', 'POST', params);
 
     setSecureToken(result.token);
     return result.user;
+  },
+
+  listTrustees() {
+    return secureRequest<{
+      success: boolean;
+      trustees: AdminTrusteeRecord[];
+    }>('/api/admin/trustees');
+  },
+
+  registerTrustee(params: { name: string; email: string; password: string }) {
+    return secureRequest<{
+      success: boolean;
+      trustee: AdminTrusteeRecord;
+    }>('/api/admin/trustees', 'POST', params);
+  },
+
+  provisionAccount(params: {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    centre_id?: string;
+    institution_name?: string;
+    institution_type?: InstitutionType;
+  }) {
+    return secureRequest<{
+      success: boolean;
+      user: SecureUser;
+    }>('/api/admin/accounts', 'POST', params);
   },
 
   async login(email: string, password: string) {

@@ -54,7 +54,7 @@ function InvestigationReport({ report }: { report: Record<string, unknown> }) {
           <p className="font-display text-lg font-bold text-[var(--gp-success)] capitalize">
             {String(r.result ?? 'Unknown').replace(/_/g, ' ')}
           </p>
-          <span className="font-mono text-xs text-[var(--gp-accent)] capitalize">
+          <span className="font-mono text-xs text-[var(--gp-accent-ink)] capitalize">
             Confidence: {r.confidence}
           </span>
         </div>
@@ -239,7 +239,7 @@ export function SecureAdminTools({ mode = 'both' }: AdminToolsProps) {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-bold text-[var(--gp-text)] flex items-center gap-2.5">
-                <Search className="w-5 h-5 text-[var(--gp-accent)]" />
+                <Search className="w-5 h-5 text-[var(--gp-accent-ink)]" />
                 <span>Forensic Leak Investigation Engine</span>
               </h2>
               <p className="text-xs text-[var(--gp-text-subtle)] mt-1">
@@ -276,7 +276,7 @@ export function SecureAdminTools({ mode = 'both' }: AdminToolsProps) {
                 onClick={() => void loadSampleFromBank()}
                 className="gp-pop-btn h-9 px-3.5 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-text)] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                <Sparkles className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                 <span>Load Sample Paper</span>
               </button>
             </div>
@@ -346,7 +346,7 @@ export function SecureAdminTools({ mode = 'both' }: AdminToolsProps) {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-xl font-bold text-[var(--gp-text)] flex items-center gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-[var(--gp-accent)]" />
+                <ShieldCheck className="w-5 h-5 text-[var(--gp-accent-ink)]" />
                 <span>Security Audit Logs</span>
               </h2>
               <p className="text-xs text-[var(--gp-text-subtle)] mt-1 tabular-nums">
@@ -368,7 +368,7 @@ export function SecureAdminTools({ mode = 'both' }: AdminToolsProps) {
                 onClick={() => void loadLogs()}
                 className="gp-pop-btn h-9 px-3.5 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-text)] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                <RefreshCw className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                 <span>Refresh</span>
               </button>
             </div>

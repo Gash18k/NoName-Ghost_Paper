@@ -5,10 +5,10 @@ import './index.css';
 
 if (typeof document !== 'undefined') {
   const saved = localStorage.getItem('ghostpaper_theme');
-  if (saved === 'light') {
-    document.documentElement.classList.remove('dark');
-  } else {
+  if (saved === 'dark') {
     document.documentElement.classList.add('dark');
+  } else {
+    document.documentElement.classList.remove('dark');
   }
 }
 

@@ -16,6 +16,7 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  UserPlus,
   Users,
   WifiOff,
   X,
@@ -27,6 +28,7 @@ import { SecureOfflineTools } from './SecureOfflineTools';
 import { ThemeToggleButton } from './ThemeToggleButton';
 import {
   secureApi,
+  type AdminTrusteeRecord,
   type CentreRecord,
   type GeneratedPaper,
   type HelplineConfig,
@@ -34,6 +36,7 @@ import {
   type OverviewResponse,
   type SecurePaper,
   type SecureUser,
+  type UserRole,
   type VtuModelPaper,
   type VtuSubject,
 } from '../services/secureApi';
@@ -103,6 +106,21 @@ export function SecureDashboard({ user, onSignOut }: Props) {
   const [newCentreCode, setNewCentreCode] = useState('');
   const [centreSearch, setCentreSearch] = useState('');
 
+  // Admin: Registered trustees & Trustee registration form
+  const [registeredTrustees, setRegisteredTrustees] = useState<AdminTrusteeRecord[]>([]);
+  const [trusteeName, setTrusteeName] = useState('');
+  const [trusteeEmail, setTrusteeEmail] = useState('');
+  const [trusteePassword, setTrusteePassword] = useState('');
+
+  // Admin: Provision Centre or Co-Admin login account
+  const [provRole, setProvRole] = useState<'centre' | 'admin'>('centre');
+  const [provName, setProvName] = useState('');
+  const [provEmail, setProvEmail] = useState('');
+  const [provPassword, setProvPassword] = useState('');
+  const [provInstType, setProvInstType] = useState<InstitutionType>('College');
+  const [provInstName, setProvInstName] = useState('');
+  const [provCentreCode, setProvCentreCode] = useState('');
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -139,13 +157,14 @@ export function SecureDashboard({ user, onSignOut }: Props) {
 
   const refresh = useCallback(async () => {
     const version = ++requestVersion.current;
-    const [papersRes, overviewRes, helpRes, cenRes] = await Promise.all([
+    const [papersRes, overviewRes, helpRes, cenRes, trusteeRes] = await Promise.all([
       secureApi.listPapers(),
       secureApi.overview(),
       secureApi.getHelpline(),
       user.role === 'admin' || user.role === 'trustee'
         ? secureApi.listCentres('', 200)
         : Promise.resolve(null),
+      user.role === 'admin' ? secureApi.listTrustees() : Promise.resolve(null),
     ]);
     if (version !== requestVersion.current) return;
     setPapers(papersRes.papers);
@@ -153,6 +172,9 @@ export function SecureDashboard({ user, onSignOut }: Props) {
     setHelpline(helpRes.helpline);
     if (cenRes) {
       setCentres(cenRes.centres);
+    }
+    if (trusteeRes) {
+      setRegisteredTrustees(trusteeRes.trustees);
     }
     setLastSync(new Date());
   }, [user.role]);
@@ -343,6 +365,55 @@ export function SecureDashboard({ user, onSignOut }: Props) {
     });
   }
 
+  async function handleRegisterTrustee(event: React.FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      const res = await secureApi.registerTrustee({
+        name: trusteeName.trim(),
+        email: trusteeEmail.trim(),
+        password: trusteePassword,
+      });
+      setTrusteeName('');
+      setTrusteeEmail('');
+      setTrusteePassword('');
+      setMessage(
+        `Registered Trustee ${res.trustee.name} (${res.trustee.email}). They can now sign in from the login portal.`
+      );
+      await refresh();
+    });
+  }
+
+  async function handleProvisionAccount(event: React.FormEvent) {
+    event.preventDefault();
+    await run(async () => {
+      const cleanCode = provCentreCode.trim().toUpperCase();
+      const created = await secureApi.provisionAccount({
+        name: provName.trim(),
+        email: provEmail.trim(),
+        password: provPassword,
+        role: provRole as UserRole,
+        ...(provRole === 'centre'
+          ? {
+              institution_name: provInstName.trim(),
+              institution_type: provInstType,
+              ...(cleanCode ? { centre_id: cleanCode } : {}),
+            }
+          : {}),
+      });
+      setProvName('');
+      setProvEmail('');
+      setProvPassword('');
+      setProvInstName('');
+      setProvCentreCode('');
+      setMessage(
+        `Provisioned ${created.user.role} login for ${created.user.email}${
+          created.user.centre_id ? ` (${created.user.centre_id})` : ''
+        }.`
+      );
+      await refresh();
+    });
+  }
+
   const selectedVtuMeta = vtuPapers.find((p) => p.paper_id === vtuPaperId);
 
   const navItems: Array<{
@@ -424,7 +495,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                 aria-current={active ? 'page' : undefined}
                 className={`gp-pop-nav w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm cursor-pointer whitespace-nowrap ${
                   active
-                    ? 'bg-[var(--gp-wood-tint)] text-[var(--gp-accent)] font-semibold border border-[var(--gp-accent)]/50'
+                    ? 'bg-[var(--gp-wood-tint)] text-[var(--gp-accent-ink)] font-semibold border border-[var(--gp-accent)]/50'
                     : 'text-[var(--gp-text-muted)] font-medium hover:text-[var(--gp-text)] hover:bg-[var(--gp-elevated)] border border-transparent'
                 }`}
               >
@@ -444,7 +515,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
 
       <div className="p-4 border-t border-[var(--gp-border)] bg-[var(--gp-well)] space-y-1">
         <div className="text-xs font-semibold text-[var(--gp-text)] truncate">{user.name}</div>
-        <div className="text-xs font-mono text-[var(--gp-accent)] truncate">
+        <div className="text-xs font-mono text-[var(--gp-accent-ink)] truncate">
           {user.role.toUpperCase()}
           {user.centre_id ? ` · ${user.centre_id}` : ''}
         </div>
@@ -514,7 +585,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
               onClick={() => void run(refresh)}
               className="gp-pop-btn h-9 px-3 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-text)] flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+              <RefreshCw className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
               <span className="hidden sm:inline">Sync</span>
             </button>
 
@@ -541,7 +612,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <PhoneCall className="w-5 h-5 text-[var(--gp-accent)]" />
+                  <PhoneCall className="w-5 h-5 text-[var(--gp-accent-ink)]" />
                   <div>
                     <h2 className="font-display text-lg font-bold text-[var(--gp-text)]">
                       College Examination Helpline Details
@@ -672,7 +743,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                     <div className="font-mono text-3xl font-bold text-[var(--gp-text)] mt-1.5 tabular-nums">
                       {val}
                     </div>
-                    <div className="text-xs text-[var(--gp-accent)] mt-1">{sub}</div>
+                    <div className="text-xs text-[var(--gp-accent-ink)] mt-1">{sub}</div>
                   </div>
                 ))}
               </div>
@@ -688,7 +759,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                         Cryptographic sealing, quorum approval progress, and centre release status
                       </p>
                     </div>
-                    <KeyRound className="w-5 h-5 text-[var(--gp-accent)]" />
+                    <KeyRound className="w-5 h-5 text-[var(--gp-accent-ink)]" />
                   </div>
 
                   <div className="space-y-3">
@@ -729,7 +800,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                           Papers released at assigned examination centres
                         </div>
                       </div>
-                      <span className="font-mono text-xl font-bold text-[var(--gp-accent)] tabular-nums">
+                      <span className="font-mono text-xl font-bold text-[var(--gp-accent-ink)] tabular-nums">
                         {overview?.metrics.released_papers ?? 0}
                       </span>
                     </div>
@@ -746,13 +817,13 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                         Model paper catalogue, question bank, and registered colleges
                       </p>
                     </div>
-                    <ShieldCheck className="w-5 h-5 text-[var(--gp-accent)]" />
+                    <ShieldCheck className="w-5 h-5 text-[var(--gp-accent-ink)]" />
                   </div>
 
                   <div className="grid grid-cols-2 gap-3.5 text-xs">
                     <div className="gp-pop-tile rounded-xl bg-[var(--gp-well)] border border-[var(--gp-border)] p-4">
                       <div className="text-[var(--gp-text-subtle)]">VTU 8th Sem Sets</div>
-                      <div className="font-mono text-xl font-bold text-[var(--gp-accent)] mt-1 tabular-nums">
+                      <div className="font-mono text-xl font-bold text-[var(--gp-accent-ink)] mt-1 tabular-nums">
                         {vtuPapers.length || vtuSubjects.length || 14}
                       </div>
                       <div className="text-[11px] text-[var(--gp-text-subtle)] mt-0.5">
@@ -805,8 +876,17 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                     {user.role === 'admin' && (
                       <button
                         type="button"
+                        onClick={() => setSection('quorum')}
+                        className="gp-pop-btn px-4 py-2 rounded-xl border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-accent-ink)] whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Register &amp; Manage Trustees
+                      </button>
+                    )}
+                    {user.role === 'admin' && (
+                      <button
+                        type="button"
                         onClick={() => setHelplineEditorOpen(true)}
-                        className="gp-pop-btn px-4 py-2 rounded-xl border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-accent)] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="gp-pop-btn px-4 py-2 rounded-xl border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-accent-ink)] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Configure College Helpline
                       </button>
@@ -824,7 +904,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                       <button
                         type="button"
                         onClick={() => setSection('offline')}
-                        className="gp-pop-btn px-4 py-2 rounded-xl border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-accent)] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="gp-pop-btn px-4 py-2 rounded-xl border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-xs font-semibold text-[var(--gp-accent-ink)] whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         Open Offline Access
                       </button>
@@ -844,9 +924,130 @@ export function SecureDashboard({ user, onSignOut }: Props) {
             </div>
           )}
 
-          {/* ENCRYPTED PAPERS (VTU 8th Sem Subjects & Model Papers inside Paper Creation) */}
+          {/* ENCRYPTED PAPERS, TRUSTEE QUORUM & ADMIN TRUSTEE REGISTRATION */}
           {(section === 'papers' || section === 'quorum' || section === 'retrieval') && (
             <div className="space-y-6">
+              {section === 'quorum' && user.role === 'admin' && (
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                  <form
+                    onSubmit={handleRegisterTrustee}
+                    className="xl:col-span-5 gp-surface-card rounded-2xl p-6 space-y-4"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <UserPlus className="w-5 h-5 text-[var(--gp-accent-ink)]" />
+                      <div>
+                        <h2 className="font-display text-lg font-bold text-[var(--gp-text)]">
+                          Register Trustee Account
+                        </h2>
+                        <p className="text-xs text-[var(--gp-text-subtle)]">
+                          Only Administrators can register Trustees. Trustees sign in using these
+                          credentials on the login page.
+                        </p>
+                      </div>
+                    </div>
+
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Trustee Full Name</span>
+                      <input
+                        type="text"
+                        value={trusteeName}
+                        onChange={(e) => setTrusteeName(e.target.value)}
+                        placeholder="Enter trustee full name"
+                        minLength={2}
+                        maxLength={100}
+                        required
+                        disabled={busy}
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                      />
+                    </label>
+
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Trustee Email</span>
+                      <input
+                        type="email"
+                        value={trusteeEmail}
+                        onChange={(e) => setTrusteeEmail(e.target.value)}
+                        placeholder="trustee@university.edu"
+                        maxLength={254}
+                        required
+                        disabled={busy}
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                      />
+                    </label>
+
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Trustee Password (Min 8 characters)</span>
+                      <input
+                        type="password"
+                        value={trusteePassword}
+                        onChange={(e) => setTrusteePassword(e.target.value)}
+                        placeholder="Assign a strong password"
+                        minLength={8}
+                        maxLength={1024}
+                        required
+                        disabled={busy}
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                      />
+                    </label>
+
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="gp-pop-btn w-full h-11 rounded-xl bg-[var(--gp-accent)] hover:bg-[var(--gp-accent-hover)] disabled:opacity-45 text-[var(--gp-accent-fg)] text-xs font-semibold cursor-pointer"
+                    >
+                      Register Trustee
+                    </button>
+                  </form>
+
+                  <section className="xl:col-span-7 gp-surface-card rounded-2xl p-6 space-y-4">
+                    <div>
+                      <h2 className="font-display text-lg font-bold text-[var(--gp-text)]">
+                        Registered Trustees ({registeredTrustees.length})
+                      </h2>
+                      <p className="text-xs text-[var(--gp-text-subtle)] mt-0.5">
+                        Verified key-custody trustees provisioned by the Administrator
+                      </p>
+                    </div>
+
+                    <div className="overflow-auto max-h-[300px] rounded-xl border border-[var(--gp-border)]">
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead className="bg-[var(--gp-well)] text-[var(--gp-text-subtle)] sticky top-0 border-b border-[var(--gp-border)]">
+                          <tr>
+                            <th className="p-3 font-semibold">Custody Key</th>
+                            <th className="p-3 font-semibold">Name</th>
+                            <th className="p-3 font-semibold">Email</th>
+                            <th className="p-3 font-semibold text-right">Registered</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[var(--gp-border)]">
+                          {registeredTrustees.map((t) => (
+                            <tr key={t.user_id} className="gp-pop-row">
+                              <td className="p-3 font-mono font-semibold text-[var(--gp-accent-ink)] whitespace-nowrap">
+                                Share #{t.trustee_id ?? '—'}
+                              </td>
+                              <td className="p-3 font-medium text-[var(--gp-text)]">{t.name}</td>
+                              <td className="p-3 font-mono text-[var(--gp-text-muted)]">
+                                {t.email}
+                              </td>
+                              <td className="p-3 font-mono text-[var(--gp-text-subtle)] text-right whitespace-nowrap tabular-nums">
+                                {new Date(t.created_at).toLocaleDateString()}
+                              </td>
+                            </tr>
+                          ))}
+                          {registeredTrustees.length === 0 && (
+                            <tr>
+                              <td colSpan={4} className="p-6 text-center text-[var(--gp-text-subtle)]">
+                                No trustees registered yet. Use the form on the left to add a trustee.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </section>
+                </div>
+              )}
+
               {section === 'papers' && user.role === 'admin' && (
                 <form
                   onSubmit={handleCreatePaper}
@@ -946,7 +1147,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                         placeholder="18CS81"
                         maxLength={24}
                         required
-                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 font-mono text-sm text-[var(--gp-accent)] outline-none focus:border-[var(--gp-accent)]"
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 font-mono text-sm text-[var(--gp-accent-ink)] outline-none focus:border-[var(--gp-accent)]"
                       />
                       <datalist id="vtu-subject-codes">
                         {vtuSubjects.map((s) => (
@@ -1009,8 +1210,8 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                   {createMode === 'vtu' && (
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
                       <div className="md:col-span-3 rounded-xl bg-[var(--gp-well)] border border-[var(--gp-border)] px-4 py-3 text-xs text-[var(--gp-text-muted)] flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[var(--gp-accent)]">
-                          <BookOpen className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[var(--gp-accent-ink)]">
+                          <BookOpen className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                           <span>{selectedVtuMeta?.paper_id ?? vtuPaperId}</span>
                         </span>
                         <span>
@@ -1126,7 +1327,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                             </td>
                             <td className="p-3.5 text-[var(--gp-text-muted)]">
                               {p.subject_code && (
-                                <span className="font-mono font-semibold text-[var(--gp-accent)] mr-2">
+                                <span className="font-mono font-semibold text-[var(--gp-accent-ink)] mr-2">
                                   [{p.subject_code}]
                                 </span>
                               )}
@@ -1388,6 +1589,129 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                 </form>
               )}
 
+              {user.role === 'admin' && (
+                <form
+                  onSubmit={handleProvisionAccount}
+                  className="gp-surface-card rounded-2xl p-6 space-y-5"
+                >
+                  <div>
+                    <h2 className="font-display text-xl font-bold text-[var(--gp-text)]">
+                      Provision Examination Centre or Administrator Login
+                    </h2>
+                    <p className="text-xs text-[var(--gp-text-subtle)] mt-1">
+                      Issue sign-in credentials for College, University, or Institute examination
+                      operators (login-only portal).
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Account Role</span>
+                      <select
+                        value={provRole}
+                        onChange={(e) => setProvRole(e.target.value as 'centre' | 'admin')}
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] outline-none focus:border-[var(--gp-accent)]"
+                      >
+                        <option value="centre">Examination Centre Operator</option>
+                        <option value="admin">Co-Administrator</option>
+                      </select>
+                    </label>
+
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Operator Full Name</span>
+                      <input
+                        type="text"
+                        value={provName}
+                        onChange={(e) => setProvName(e.target.value)}
+                        placeholder="Full name"
+                        minLength={2}
+                        maxLength={100}
+                        required
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                      />
+                    </label>
+
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Login Email</span>
+                      <input
+                        type="email"
+                        value={provEmail}
+                        onChange={(e) => setProvEmail(e.target.value)}
+                        placeholder="centre@college.edu"
+                        maxLength={254}
+                        required
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                      />
+                    </label>
+
+                    <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                      <span>Password (Min 8 chars)</span>
+                      <input
+                        type="password"
+                        value={provPassword}
+                        onChange={(e) => setProvPassword(e.target.value)}
+                        placeholder="Strong password"
+                        minLength={8}
+                        maxLength={1024}
+                        required
+                        className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                      />
+                    </label>
+                  </div>
+
+                  {provRole === 'centre' && (
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                        <span>Institution Type</span>
+                        <select
+                          value={provInstType}
+                          onChange={(e) => setProvInstType(e.target.value as InstitutionType)}
+                          className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] outline-none focus:border-[var(--gp-accent)]"
+                        >
+                          <option value="College">College</option>
+                          <option value="University">University</option>
+                          <option value="Institute">Institute</option>
+                        </select>
+                      </label>
+
+                      <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                        <span>{provInstType} Name</span>
+                        <input
+                          type="text"
+                          value={provInstName}
+                          onChange={(e) => setProvInstName(e.target.value)}
+                          placeholder={`Enter ${provInstType.toLowerCase()} name`}
+                          minLength={2}
+                          maxLength={120}
+                          required
+                          className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                        />
+                      </label>
+
+                      <label className="block space-y-1.5 text-xs font-semibold text-[var(--gp-text-muted)]">
+                        <span>Centre Code (Optional)</span>
+                        <input
+                          type="text"
+                          value={provCentreCode}
+                          onChange={(e) => setProvCentreCode(e.target.value.toUpperCase())}
+                          placeholder="Auto-assigned if blank"
+                          maxLength={32}
+                          className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 font-mono text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)]"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="gp-pop-btn px-5 py-2.5 rounded-xl bg-[var(--gp-accent)] hover:bg-[var(--gp-accent-hover)] disabled:opacity-45 text-[var(--gp-accent-fg)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Provision Login Account
+                  </button>
+                </form>
+              )}
+
               <section className="gp-surface-card rounded-2xl p-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -1429,7 +1753,7 @@ export function SecureDashboard({ user, onSignOut }: Props) {
                         })
                         .map((c) => (
                           <tr key={c.centre_id} className="gp-pop-row">
-                            <td className="p-3 font-mono font-semibold text-[var(--gp-accent)] whitespace-nowrap">
+                            <td className="p-3 font-mono font-semibold text-[var(--gp-accent-ink)] whitespace-nowrap">
                               {c.centre_id}
                             </td>
                             <td className="p-3 text-[var(--gp-text)] font-medium">

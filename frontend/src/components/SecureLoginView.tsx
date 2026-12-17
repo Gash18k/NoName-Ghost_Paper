@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
-  Building2,
   Eye,
   EyeOff,
   KeyRound,
@@ -9,10 +9,8 @@ import {
   Mail,
   Radio,
   Search,
-  Shield,
   ShieldCheck,
   User,
-  UserPlus,
   Users,
   WifiOff,
 } from 'lucide-react';
@@ -24,10 +22,8 @@ import {
   secureApi,
   type AuthStatusResponse,
   type HelplineConfig,
-  type InstitutionType,
   type SecureUser,
   type SystemStatusResponse,
-  type UserRole,
 } from '../services/secureApi';
 
 interface Props {
@@ -52,7 +48,7 @@ const PIPELINE_STAGES = [
     summary:
       'The paper key is split across independent trustee shares over GF(256); threshold quorum unlocks decryption.',
     detail:
-      'No single administrator or trustee can reconstruct the decryption key alone.',
+      'Trustees are provisioned solely by the Administrator; no single user can reconstruct the key alone.',
     icon: Users,
   },
   {
@@ -77,28 +73,18 @@ const PIPELINE_STAGES = [
   },
 ] as const;
 
-const VAULT_HERO_IMAGE = '/src/assets/images/walnut_pewter_vault_1797267204517.jpg';
-
 export function SecureLoginView({ onAuthenticated }: Props) {
-  const [mode, setMode] = useState<'login' | 'register' | 'offline'>('login');
+  const [viewMode, setViewMode] = useState<'login' | 'bootstrap' | 'offline'>('login');
   const [activeStage, setActiveStage] = useState<string>('seal');
-  const [imageError, setImageError] = useState(false);
 
   const [helpline, setHelpline] = useState<HelplineConfig | null>(null);
   const [systemStatus, setSystemStatus] = useState<SystemStatusResponse | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
 
-  // Shared & Login fields
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-
-  // Create Account fields
-  const [name, setName] = useState('');
-  const [role, setRole] = useState<UserRole>('admin');
-  const [centreCode, setCentreCode] = useState<string>('');
-  const [institutionName, setInstitutionName] = useState<string>('');
-  const [institutionType, setInstitutionType] = useState<InstitutionType>('College');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -115,28 +101,18 @@ export function SecureLoginView({ onAuthenticated }: Props) {
         setSystemStatus(sys);
         setAuthStatus(auth);
         if (helpRes) setHelpline(helpRes.helpline);
-
-        if (!auth.hasRegisteredUsers) {
-          setMode('register');
-        }
       })
       .catch(() => {
-        // Keep form interactive even if status fetch fails transiently
+        // Keep Sign In interactive even if status fetch fails transiently
       });
     return () => {
       active = false;
     };
   }, []);
 
-  function switchMode(nextMode: 'login' | 'register' | 'offline') {
-    setMode(nextMode);
+  function switchView(nextView: 'login' | 'bootstrap' | 'offline') {
+    setViewMode(nextView);
     setError('');
-  }
-
-  function jumpToCreateAccount() {
-    setMode('register');
-    setError('');
-    document.getElementById('access')?.scrollIntoView({ behavior: 'smooth' });
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -145,20 +121,11 @@ export function SecureLoginView({ onAuthenticated }: Props) {
     setLoading(true);
 
     try {
-      if (mode === 'register') {
-        const cleanCode = centreCode.trim().toUpperCase();
-        const user = await secureApi.register({
+      if (viewMode === 'bootstrap') {
+        const user = await secureApi.bootstrapAdmin({
           name: name.trim(),
           email: email.trim(),
           password,
-          role,
-          ...(role === 'centre'
-            ? {
-                institution_name: institutionName.trim(),
-                institution_type: institutionType,
-                ...(cleanCode ? { centre_id: cleanCode } : {}),
-              }
-            : {}),
         });
         setPassword('');
         onAuthenticated(user);
@@ -177,17 +144,20 @@ export function SecureLoginView({ onAuthenticated }: Props) {
   const selectedStage =
     PIPELINE_STAGES.find((s) => s.id === activeStage) ?? PIPELINE_STAGES[0];
 
+  const showBootstrapHint =
+    viewMode === 'login' && authStatus !== null && authStatus.hasAdmin === false;
+
   return (
     <div className="min-h-screen gp-obsidian-grid text-[var(--gp-text)] flex flex-col">
       {/* Top Bordered College Helpline Strip */}
       <HelplineBanner helpline={helpline} />
 
-      {/* 3-Zone Top Navigation Bar with Top-Right Dark/Light Mode Changer & App Install */}
+      {/* 3-Zone Top Navigation Bar with App Install & Dark/Light Mode Switcher */}
       <header className="sticky top-0 z-30 border-b border-[var(--gp-border)] bg-[var(--gp-canvas)]/95 backdrop-blur-md">
-        <div className="max-w-[1440px] mx-auto px-6 h-16 flex items-center justify-between gap-6">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
           <a
             href="#access"
-            className="font-display text-xl font-bold tracking-tight text-[var(--gp-text)] whitespace-nowrap shrink-0"
+            className="font-display text-lg sm:text-xl font-bold tracking-tight text-[var(--gp-text)] whitespace-nowrap shrink-0"
           >
             GhostPaper
           </a>
@@ -196,41 +166,43 @@ export function SecureLoginView({ onAuthenticated }: Props) {
             aria-label="Primary sections"
             className="hidden md:flex items-center gap-7 text-sm font-medium text-[var(--gp-text-muted)]"
           >
-            <a
-              href="#access"
-              className="gp-pop-link whitespace-nowrap shrink-0"
-            >
-              Access Portal
+            <a href="#access" className="gp-pop-link whitespace-nowrap shrink-0">
+              Sign In
             </a>
-            <a
-              href="#architecture"
-              className="gp-pop-link whitespace-nowrap shrink-0"
-            >
+            <a href="#architecture" className="gp-pop-link whitespace-nowrap shrink-0">
               Vault Architecture
             </a>
-            <a
-              href="#protocol"
-              className="gp-pop-link whitespace-nowrap shrink-0"
-            >
+            <a href="#protocol" className="gp-pop-link whitespace-nowrap shrink-0">
               Release Protocol
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <PWAInstallButton />
             <button
               type="button"
-              onClick={jumpToCreateAccount}
-              className="gp-pop-btn px-4 py-2 rounded-lg bg-[var(--gp-accent)] hover:bg-[var(--gp-accent-hover)] text-[var(--gp-accent-fg)] text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)]"
+              onClick={() => switchView(viewMode === 'offline' ? 'login' : 'offline')}
+              className="gp-pop-btn h-9 px-2.5 sm:px-3.5 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-surface)] hover:border-[var(--gp-accent)] text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)]"
             >
-              Create Account
+              {viewMode === 'offline' ? (
+                <>
+                  <KeyRound className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
+                  <span>Sign In</span>
+                </>
+              ) : (
+                <>
+                  <WifiOff className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
+                  <span className="sm:hidden">Offline</span>
+                  <span className="hidden sm:inline">Offline Vault</span>
+                </>
+              )}
             </button>
             <ThemeToggleButton />
           </div>
         </div>
       </header>
 
-      {/* Hero Split: Protocol Showcase + Login / Create Account / Offline Vault */}
+      {/* Hero Split: Protocol Showcase + Login-Only Portal */}
       <main className="flex-1">
         <section
           id="access"
@@ -239,7 +211,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
           {/* Left Column: Interactive Pipeline & Protocol Guarantees */}
           <div className="lg:col-span-7 flex flex-col justify-between gap-8">
             <div className="space-y-5">
-              <div className="text-xs font-mono text-[var(--gp-accent)] tracking-wide">
+              <div className="text-xs font-mono font-semibold text-[var(--gp-accent-ink)] tracking-wide">
                 Cryptographic Examination Custody · AES-256-GCM · Shamir Quorum
               </div>
 
@@ -248,9 +220,9 @@ export function SecureLoginView({ onAuthenticated }: Props) {
               </h1>
 
               <p className="text-base text-[var(--gp-text-muted)] leading-relaxed max-w-2xl">
-                Seal examination papers inside cryptographic envelopes, require independent trustee
-                quorum approvals to reconstruct release keys, enforce server-side release clocks,
-                and trace suspected leaks across the question bank.
+                Seal examination papers inside cryptographic envelopes, require administrator-registered
+                trustee quorum approvals to reconstruct release keys, enforce server-side release
+                clocks, and trace suspected leaks across the question bank.
               </p>
             </div>
 
@@ -276,21 +248,21 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                       onClick={() => setActiveStage(stage.id)}
                       className={`gp-pop-tile text-left p-3.5 rounded-xl border cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gp-accent)] ${
                         active
-                          ? 'bg-[var(--gp-elevated)] border-[var(--gp-accent)] text-[var(--gp-text)]'
+                          ? 'bg-[var(--gp-wood-tint)] border-[var(--gp-accent)] text-[var(--gp-text)]'
                           : 'bg-[var(--gp-well)] border-[var(--gp-border)] text-[var(--gp-text-muted)] hover:text-[var(--gp-text)]'
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
                         <span
                           className={`font-mono text-xs font-semibold ${
-                            active ? 'text-[var(--gp-accent)]' : 'text-[var(--gp-text-subtle)]'
+                            active ? 'text-[var(--gp-accent-ink)]' : 'text-[var(--gp-text-subtle)]'
                           }`}
                         >
                           {stage.step}
                         </span>
                         <Icon
                           className={`w-4 h-4 ${
-                            active ? 'text-[var(--gp-accent)]' : 'text-[var(--gp-text-subtle)]'
+                            active ? 'text-[var(--gp-accent-ink)]' : 'text-[var(--gp-text-subtle)]'
                           }`}
                         />
                       </div>
@@ -301,7 +273,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
               </div>
 
               <div className="pt-4 border-t border-[var(--gp-border)] space-y-1.5">
-                <div className="text-sm font-semibold text-[var(--gp-accent)]">
+                <div className="text-sm font-semibold text-[var(--gp-accent-ink)]">
                   {selectedStage.step}. {selectedStage.title}
                 </div>
                 <p className="text-sm text-[var(--gp-text-muted)]">{selectedStage.summary}</p>
@@ -320,7 +292,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                 {
                   label: 'Key Custody',
                   value: 'Quorum',
-                  sub: 'Distributed trustee release',
+                  sub: 'Admin-assigned trustees',
                 },
                 {
                   label: 'Institutions',
@@ -338,7 +310,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                   <div className="mt-1 font-mono text-2xl font-bold text-[var(--gp-text)] tabular-nums">
                     {stat.value}
                   </div>
-                  <div className="mt-1 text-xs text-[var(--gp-accent)] tabular-nums">
+                  <div className="mt-1 text-xs font-medium text-[var(--gp-accent-ink)] tabular-nums">
                     {stat.sub}
                   </div>
                 </div>
@@ -346,87 +318,64 @@ export function SecureLoginView({ onAuthenticated }: Props) {
             </div>
           </div>
 
-          {/* Right Column: Sign In, Create Account & Offline Vault Section */}
+          {/* Right Column: Login-Only Authentication Card (Plus Offline Vault Switch) */}
           <div className="lg:col-span-5 flex flex-col justify-center">
             <div className="gp-surface-card rounded-2xl p-6 sm:p-8 space-y-6">
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-[var(--gp-wood-tint)] border border-[var(--gp-accent)]/45 flex items-center justify-center text-[var(--gp-accent)]">
-                    <ShieldCheck className="w-5 h-5" />
+                  <div className="w-9 h-9 rounded-lg bg-[var(--gp-wood-tint)] border border-[var(--gp-accent)]/60 flex items-center justify-center text-[var(--gp-accent-ink)]">
+                    {viewMode === 'offline' ? (
+                      <WifiOff className="w-5 h-5" />
+                    ) : (
+                      <ShieldCheck className="w-5 h-5" />
+                    )}
                   </div>
                   <h2 className="font-display text-2xl font-bold text-[var(--gp-text)]">
-                    {mode === 'register'
-                      ? 'Create Account'
-                      : mode === 'offline'
-                        ? 'Offline Vault'
+                    {viewMode === 'offline'
+                      ? 'Offline Institute Vault'
+                      : viewMode === 'bootstrap'
+                        ? 'Initial Administrator Setup'
                         : 'Sign In'}
                   </h2>
                 </div>
                 <p className="text-sm text-[var(--gp-text-muted)]">
-                  {mode === 'offline'
+                  {viewMode === 'offline'
                     ? 'Unlock a pre-saved offline paper at the registered time using your <= 200-byte .gpauth key and authorized password.'
-                    : !authStatus?.hasRegisteredUsers && mode === 'register'
-                      ? 'No accounts registered yet. Create your first Administrator, Trustee, or Centre account to begin.'
-                      : mode === 'register'
-                        ? 'Provision a role-scoped account directly on the GhostPaper backend.'
-                        : 'Authenticate with your registered GhostPaper credentials.'}
+                    : viewMode === 'bootstrap'
+                      ? 'Configure the primary Administrator account. Trustees and Centre operators are registered inside the Administrator dashboard.'
+                      : 'Sign in with credentials provisioned by your Examination Administrator.'}
                 </p>
               </div>
 
-              {/* Segmented Switch: Sign In | Create Account | Offline Vault */}
-              <div
-                role="tablist"
-                aria-label="Authentication mode"
-                className="grid grid-cols-3 gap-1 p-1 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
-                  onClick={() => switchMode('login')}
-                  className={`gp-pop-btn h-10 px-2 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    mode === 'login'
-                      ? 'bg-[var(--gp-accent)] text-[var(--gp-accent-fg)]'
-                      : 'text-[var(--gp-text-muted)] hover:text-[var(--gp-text)]'
-                  }`}
-                >
-                  <KeyRound className="w-3.5 h-3.5 shrink-0" />
-                  <span>Sign In</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'register'}
-                  onClick={() => switchMode('register')}
-                  className={`gp-pop-btn h-10 px-2 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    mode === 'register'
-                      ? 'bg-[var(--gp-accent)] text-[var(--gp-accent-fg)]'
-                      : 'text-[var(--gp-text-muted)] hover:text-[var(--gp-text)]'
-                  }`}
-                >
-                  <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                  <span>Create Account</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'offline'}
-                  onClick={() => switchMode('offline')}
-                  className={`gp-pop-btn h-10 px-2 rounded-lg text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
-                    mode === 'offline'
-                      ? 'bg-[var(--gp-accent)] text-[var(--gp-accent-fg)]'
-                      : 'text-[var(--gp-text-muted)] hover:text-[var(--gp-text)]'
-                  }`}
-                >
-                  <WifiOff className="w-3.5 h-3.5 shrink-0" />
-                  <span>Offline Vault</span>
-                </button>
-              </div>
-
-              {mode === 'offline' ? (
-                <SecureOfflineTools user={null} papers={[]} offlineOnly />
+              {viewMode === 'offline' ? (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => switchView('login')}
+                    className="gp-pop-btn inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--gp-accent-ink)] hover:underline cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Sign In</span>
+                  </button>
+                  <SecureOfflineTools user={null} papers={[]} offlineOnly />
+                </div>
               ) : (
                 <>
+                  {showBootstrapHint && (
+                    <div className="gp-pop-tile rounded-xl border border-[var(--gp-accent)]/55 bg-[var(--gp-wood-tint)] p-3.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                      <span className="text-[var(--gp-text)] font-medium">
+                        No Administrator configured yet.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => switchView('bootstrap')}
+                        className="gp-pop-btn px-3 py-1.5 rounded-lg bg-[var(--gp-accent)] hover:bg-[var(--gp-accent-hover)] text-[var(--gp-accent-fg)] font-semibold whitespace-nowrap cursor-pointer"
+                      >
+                        Set Up Administrator
+                      </button>
+                    </div>
+                  )}
+
                   {error && (
                     <div
                       role="alert"
@@ -437,124 +386,29 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                   )}
 
                   <form onSubmit={handleSubmit} className="space-y-4">
-                    {mode === 'register' && (
-                      <>
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor="gp-name"
-                            className="block text-xs font-semibold text-[var(--gp-text-muted)]"
-                          >
-                            Full Name
-                          </label>
-                          <div className="relative">
-                            <User className="w-4 h-4 text-[var(--gp-text-subtle)] absolute left-3.5 top-3.5" />
-                            <input
-                              id="gp-name"
-                              type="text"
-                              value={name}
-                              onChange={(e) => setName(e.target.value)}
-                              placeholder="Enter your full name"
-                              autoComplete="name"
-                              required
-                              disabled={loading}
-                              className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl pl-10 pr-4 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
-                            />
-                          </div>
+                    {viewMode === 'bootstrap' && (
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="gp-admin-name"
+                          className="block text-xs font-semibold text-[var(--gp-text-muted)]"
+                        >
+                          Administrator Full Name
+                        </label>
+                        <div className="relative">
+                          <User className="w-4 h-4 text-[var(--gp-text-subtle)] absolute left-3.5 top-3.5" />
+                          <input
+                            id="gp-admin-name"
+                            type="text"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="Enter administrator full name"
+                            autoComplete="name"
+                            required
+                            disabled={loading}
+                            className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl pl-10 pr-4 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
+                          />
                         </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                          <div className={`space-y-1.5 ${role === 'centre' ? '' : 'sm:col-span-2'}`}>
-                            <label
-                              htmlFor="gp-role"
-                              className="block text-xs font-semibold text-[var(--gp-text-muted)]"
-                            >
-                              Account Role
-                            </label>
-                            <select
-                              id="gp-role"
-                              value={role}
-                              onChange={(e) => setRole(e.target.value as UserRole)}
-                              disabled={loading}
-                              className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
-                            >
-                              <option value="admin">Administrator</option>
-                              <option value="trustee">Trustee</option>
-                              <option value="centre">Examination Centre</option>
-                            </select>
-                          </div>
-
-                          {role === 'centre' && (
-                            <div className="space-y-1.5">
-                              <label
-                                htmlFor="gp-institution-type"
-                                className="block text-xs font-semibold text-[var(--gp-text-muted)]"
-                              >
-                                Institution Type
-                              </label>
-                              <select
-                                id="gp-institution-type"
-                                value={institutionType}
-                                onChange={(e) =>
-                                  setInstitutionType(e.target.value as InstitutionType)
-                                }
-                                disabled={loading}
-                                className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 text-sm text-[var(--gp-text)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
-                              >
-                                <option value="College">College</option>
-                                <option value="University">University</option>
-                                <option value="Institute">Institute</option>
-                              </select>
-                            </div>
-                          )}
-                        </div>
-
-                        {role === 'centre' && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            <div className="space-y-1.5">
-                              <label
-                                htmlFor="gp-institution-name"
-                                className="block text-xs font-semibold text-[var(--gp-text-muted)]"
-                              >
-                                {institutionType} Name
-                              </label>
-                              <div className="relative">
-                                <Building2 className="w-4 h-4 text-[var(--gp-text-subtle)] absolute left-3.5 top-3.5" />
-                                <input
-                                  id="gp-institution-name"
-                                  type="text"
-                                  value={institutionName}
-                                  onChange={(e) => setInstitutionName(e.target.value)}
-                                  placeholder={`Enter ${institutionType.toLowerCase()} name`}
-                                  minLength={2}
-                                  maxLength={120}
-                                  required
-                                  disabled={loading}
-                                  className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl pl-10 pr-3.5 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label
-                                htmlFor="gp-centre-id"
-                                className="block text-xs font-semibold text-[var(--gp-text-muted)]"
-                              >
-                                Centre Code (Optional)
-                              </label>
-                              <input
-                                id="gp-centre-id"
-                                type="text"
-                                value={centreCode}
-                                onChange={(e) => setCentreCode(e.target.value.toUpperCase())}
-                                placeholder="Auto-assigned if blank"
-                                maxLength={32}
-                                disabled={loading}
-                                className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl px-3.5 font-mono text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
-                              />
-                            </div>
-                          </div>
-                        )}
-                      </>
+                      </div>
                     )}
 
                     <div className="space-y-1.5">
@@ -588,7 +442,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                         >
                           Password
                         </label>
-                        {mode === 'register' && (
+                        {viewMode === 'bootstrap' && (
                           <span className="text-[11px] font-mono text-[var(--gp-text-subtle)]">
                             Min 8 characters
                           </span>
@@ -602,10 +456,14 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={
-                            mode === 'register' ? 'Create a strong password' : 'Enter your password'
+                            viewMode === 'bootstrap'
+                              ? 'Create administrator password'
+                              : 'Enter your password'
                           }
-                          autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                          minLength={mode === 'register' ? 8 : 1}
+                          autoComplete={
+                            viewMode === 'bootstrap' ? 'new-password' : 'current-password'
+                          }
+                          minLength={viewMode === 'bootstrap' ? 8 : 1}
                           required
                           disabled={loading}
                           className="w-full h-11 bg-[var(--gp-well)] border border-[var(--gp-border)] rounded-xl pl-10 pr-11 text-sm text-[var(--gp-text)] placeholder:text-[var(--gp-text-subtle)] outline-none focus:border-[var(--gp-accent)] focus:ring-1 focus:ring-[var(--gp-accent)]"
@@ -632,26 +490,36 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                     >
                       <span>
                         {loading
-                          ? mode === 'register'
-                            ? 'Provisioning Account...'
+                          ? viewMode === 'bootstrap'
+                            ? 'Configuring Administrator...'
                             : 'Authenticating...'
-                          : mode === 'register'
-                            ? 'Create Account & Enter'
+                          : viewMode === 'bootstrap'
+                            ? 'Create Administrator & Enter'
                             : 'Sign In to Workspace'}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                   </form>
 
-                  <div className="pt-4 border-t border-[var(--gp-border)] flex items-center justify-between text-xs text-[var(--gp-text-subtle)]">
-                    <span>Scrypt Password Hash · Bearer Auth</span>
-                    <button
-                      type="button"
-                      onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
-                      className="text-[var(--gp-accent)] hover:underline font-medium cursor-pointer"
-                    >
-                      {mode === 'login' ? 'Need an account?' : 'Already registered?'}
-                    </button>
+                  <div className="pt-4 border-t border-[var(--gp-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--gp-text-subtle)]">
+                    <span>Trustees &amp; Centres registered by Admin</span>
+                    {viewMode === 'bootstrap' ? (
+                      <button
+                        type="button"
+                        onClick={() => switchView('login')}
+                        className="text-[var(--gp-accent-ink)] hover:underline font-semibold cursor-pointer"
+                      >
+                        Back to Sign In
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => switchView('offline')}
+                        className="text-[var(--gp-accent-ink)] hover:underline font-semibold cursor-pointer"
+                      >
+                        Open Offline Vault
+                      </button>
+                    )}
                   </div>
                 </>
               )}
@@ -659,45 +527,189 @@ export function SecureLoginView({ onAuthenticated }: Props) {
           </div>
         </section>
 
-        {/* Below-the-Fold Vault Architecture Showcase (Walnut Wood & Brushed Silver) */}
+        {/* Below-the-Fold Vault Architecture Showcase (White & Lime Green Architectural Diagram) */}
         <section
           id="architecture"
           className="border-t border-[var(--gp-border)] bg-[var(--gp-sidebar)]"
         >
           <div className="max-w-[1440px] mx-auto px-6 py-14 grid lg:grid-cols-12 gap-10 items-stretch">
-            <div className="gp-surface-card gp-pop-card group lg:col-span-6 relative rounded-2xl overflow-hidden border border-[var(--gp-border)] bg-[var(--gp-surface)] min-h-[280px]">
-              {!imageError ? (
-                <img
-                  src={VAULT_HERO_IMAGE}
-                  alt="Warm walnut wood and brushed silver cryptographic examination vault"
-                  referrerPolicy="no-referrer"
-                  onError={() => setImageError(true)}
-                  className="w-full h-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.025]"
-                />
-              ) : (
-                <div className="w-full h-full min-h-[280px] flex flex-col items-center justify-center gap-3 p-8 bg-gradient-to-br from-[#2B2723] via-[#201D1A] to-[#161412]">
-                  <Shield className="w-12 h-12 text-[#C98A4B]" />
-                  <div className="font-display text-lg font-semibold text-[#F4F1EC]">
-                    GhostPaper Cryptographic Vault
-                  </div>
+            <div className="gp-surface-card gp-pop-card lg:col-span-6 relative rounded-2xl overflow-hidden border border-[var(--gp-border)] bg-[var(--gp-surface)] min-h-[300px] p-6 sm:p-8 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-4">
+                <div className="text-xs font-mono font-semibold text-[var(--gp-accent-ink)]">
+                  AES-256-GCM · GF(256) Shamir Split
                 </div>
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent pointer-events-none" />
-              <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-xs font-mono text-[#E2E8F0]">
-                    Hardware-Independent Key Splitting
-                  </div>
-                  <div className="font-display text-lg font-semibold text-white mt-0.5">
-                    Protected Multi-Party Custody Vault
-                  </div>
+                <ShieldCheck className="w-5 h-5 text-[var(--gp-accent-ink)]" />
+              </div>
+
+              <div className="my-6 flex items-center justify-center">
+                <svg
+                  viewBox="0 0 420 210"
+                  className="w-full max-w-[400px] h-auto"
+                  role="img"
+                  aria-label="GhostPaper cryptographic vault custody flow diagram"
+                >
+                  <rect
+                    x="14"
+                    y="24"
+                    width="112"
+                    height="66"
+                    rx="14"
+                    fill="var(--gp-well)"
+                    stroke="var(--gp-border-strong)"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x="70"
+                    y="53"
+                    textAnchor="middle"
+                    fill="var(--gp-text)"
+                    fontSize="12"
+                    fontWeight="700"
+                    fontFamily="Outfit, sans-serif"
+                  >
+                    Admin Seal
+                  </text>
+                  <text
+                    x="70"
+                    y="71"
+                    textAnchor="middle"
+                    fill="var(--gp-accent-ink)"
+                    fontSize="10"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    AES-256-GCM
+                  </text>
+
+                  <path
+                    d="M126 57 L168 57 M126 57 L168 105 M126 57 L168 153"
+                    stroke="var(--gp-accent)"
+                    strokeWidth="2"
+                    strokeDasharray="4 4"
+                    fill="none"
+                  />
+
+                  <rect
+                    x="168"
+                    y="22"
+                    width="104"
+                    height="38"
+                    rx="10"
+                    fill="var(--gp-wood-tint)"
+                    stroke="var(--gp-accent)"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x="220"
+                    y="45"
+                    textAnchor="middle"
+                    fill="var(--gp-text)"
+                    fontSize="11"
+                    fontWeight="600"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    Share #1
+                  </text>
+
+                  <rect
+                    x="168"
+                    y="86"
+                    width="104"
+                    height="38"
+                    rx="10"
+                    fill="var(--gp-wood-tint)"
+                    stroke="var(--gp-accent)"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x="220"
+                    y="109"
+                    textAnchor="middle"
+                    fill="var(--gp-text)"
+                    fontSize="11"
+                    fontWeight="600"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    Share #2
+                  </text>
+
+                  <rect
+                    x="168"
+                    y="150"
+                    width="104"
+                    height="38"
+                    rx="10"
+                    fill="var(--gp-wood-tint)"
+                    stroke="var(--gp-accent)"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x="220"
+                    y="173"
+                    textAnchor="middle"
+                    fill="var(--gp-text)"
+                    fontSize="11"
+                    fontWeight="600"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    Share #3
+                  </text>
+
+                  <path
+                    d="M272 41 L306 105 M272 105 L306 105 M272 169 L306 105"
+                    stroke="var(--gp-accent)"
+                    strokeWidth="2"
+                    fill="none"
+                  />
+
+                  <rect
+                    x="306"
+                    y="68"
+                    width="100"
+                    height="74"
+                    rx="16"
+                    fill="var(--gp-accent)"
+                  />
+                  <text
+                    x="356"
+                    y="100"
+                    textAnchor="middle"
+                    fill="var(--gp-accent-fg)"
+                    fontSize="12"
+                    fontWeight="700"
+                    fontFamily="Outfit, sans-serif"
+                  >
+                    Centre
+                  </text>
+                  <text
+                    x="356"
+                    y="118"
+                    textAnchor="middle"
+                    fill="var(--gp-accent-fg)"
+                    fontSize="10"
+                    fontWeight="600"
+                    fontFamily="JetBrains Mono, monospace"
+                  >
+                    &le;200B Key
+                  </text>
+                </svg>
+              </div>
+
+              <div>
+                <div className="font-display text-lg font-bold text-[var(--gp-text)]">
+                  Protected Multi-Party Custody Vault
                 </div>
+                <p className="text-xs text-[var(--gp-text-muted)] mt-1">
+                  Administrator registers every Trustee and Examination Centre; decryption occurs
+                  only after quorum threshold and UTC exam time align.
+                </p>
               </div>
             </div>
 
             <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
               <div className="space-y-2">
-                <div className="text-xs font-mono text-[var(--gp-accent)]">Vault Architecture</div>
+                <div className="text-xs font-mono font-semibold text-[var(--gp-accent-ink)]">
+                  Vault Architecture
+                </div>
                 <h2 className="font-display text-3xl font-bold text-[var(--gp-text)]">
                   Built to Eliminate Single-Point Compromise
                 </h2>
@@ -714,15 +726,18 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                     body: 'Administrators and trustees only see metadata and approval counts; plaintext questions decrypt exclusively for the assigned centre after UTC release time.',
                   },
                   {
-                    title: 'Strict Role Governance Across All Endpoints',
-                    body: 'Administrators seal papers and configure the college helpline, Trustees authorize multi-party key reconstruction, and College, University, or Institute Centres retrieve assigned papers.',
+                    title: 'Administrator-Controlled Account Provisioning',
+                    body: 'Public self-registration is closed. Administrators register Trustees and College, University, or Institute operators inside the protected workspace.',
                   },
                   {
                     title: 'Forensic Attribution Across Question Banks',
                     body: 'Character 3–5-gram TF-IDF indexing and fuzzy matching pinpoint leaked subsets across candidate papers even when questions are reworded.',
                   },
                 ].map((item) => (
-                  <div key={item.title} className="gp-surface-card gp-pop-card rounded-xl p-4 space-y-1">
+                  <div
+                    key={item.title}
+                    className="gp-surface-card gp-pop-card rounded-xl p-4 space-y-1"
+                  >
                     <div className="text-sm font-semibold text-[var(--gp-text)]">{item.title}</div>
                     <p className="text-xs text-[var(--gp-text-muted)] leading-relaxed">
                       {item.body}
@@ -739,7 +754,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
           <div className="max-w-[1440px] mx-auto px-6 py-14 space-y-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="space-y-1.5">
-                <div className="text-xs font-mono text-[var(--gp-accent)]">
+                <div className="text-xs font-mono font-semibold text-[var(--gp-accent-ink)]">
                   Operational Lifecycle
                 </div>
                 <h2 className="font-display text-3xl font-bold text-[var(--gp-text)]">
@@ -748,10 +763,13 @@ export function SecureLoginView({ onAuthenticated }: Props) {
               </div>
               <button
                 type="button"
-                onClick={jumpToCreateAccount}
+                onClick={() => {
+                  switchView('login');
+                  document.getElementById('access')?.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="gp-pop-btn px-5 py-2.5 rounded-xl bg-[var(--gp-accent)] hover:bg-[var(--gp-accent-hover)] text-[var(--gp-accent-fg)] text-xs font-semibold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <span>Register Your Role</span>
+                <span>Go to Sign In</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -760,11 +778,11 @@ export function SecureLoginView({ onAuthenticated }: Props) {
               {[
                 {
                   num: '01. Provision & Seal',
-                  desc: 'Administrators assemble and assign examination papers to any verified institution centre and seal payloads with AES-256-GCM.',
+                  desc: 'Administrators register Trustees and institution centres, assemble VTU 8th Sem or custom papers, and seal payloads with AES-256-GCM.',
                 },
                 {
                   num: '02. Quorum Signatures',
-                  desc: 'Independent Trustees sign in and submit approval shares; duplicate or unauthorized approvals are rejected server-side.',
+                  desc: 'Administrator-registered Trustees sign in and submit approval shares; duplicate or unauthorized approvals are rejected server-side.',
                 },
                 {
                   num: '03. Centre & Offline',
@@ -776,7 +794,7 @@ export function SecureLoginView({ onAuthenticated }: Props) {
                 },
               ].map((step) => (
                 <div key={step.num} className="gp-surface-card gp-pop-card rounded-xl p-5 space-y-2">
-                  <div className="font-display text-base font-bold text-[var(--gp-accent)]">
+                  <div className="font-display text-base font-bold text-[var(--gp-accent-ink)]">
                     {step.num}
                   </div>
                   <p className="text-xs text-[var(--gp-text-muted)] leading-relaxed">{step.desc}</p>

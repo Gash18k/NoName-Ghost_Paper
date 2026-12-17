@@ -25,8 +25,8 @@ export function HelplineBanner({ helpline, canEdit = false, onEditClick }: Props
     >
       <div className="gp-pop-tile max-w-[1440px] mx-auto rounded-lg border border-[var(--gp-border)] bg-[var(--gp-surface)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 min-w-0">
-          <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[var(--gp-accent)] whitespace-nowrap">
-            <PhoneCall className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+          <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[var(--gp-accent-ink)] whitespace-nowrap">
+            <PhoneCall className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
             <span>EXAM HELPLINE</span>
           </span>
 
@@ -40,7 +40,7 @@ export function HelplineBanner({ helpline, canEdit = false, onEditClick }: Props
               {helpline.phone && (
                 <a
                   href={`tel:${helpline.phone.replace(/\s+/g, '')}`}
-                  className="inline-flex items-center gap-1 font-mono text-[var(--gp-text)] hover:text-[var(--gp-accent)] transition-colors"
+                  className="inline-flex items-center gap-1 font-mono text-[var(--gp-text)] hover:text-[var(--gp-accent-ink)] transition-colors"
                 >
                   <span>{helpline.phone}</span>
                 </a>
@@ -48,7 +48,7 @@ export function HelplineBanner({ helpline, canEdit = false, onEditClick }: Props
               {helpline.email && (
                 <a
                   href={`mailto:${helpline.email}`}
-                  className="inline-flex items-center gap-1 font-mono text-[var(--gp-accent)] hover:underline"
+                  className="inline-flex items-center gap-1 font-mono text-[var(--gp-accent-ink)] hover:underline"
                 >
                   <Mail className="w-3.5 h-3.5" />
                   <span>{helpline.email}</span>
@@ -56,7 +56,7 @@ export function HelplineBanner({ helpline, canEdit = false, onEditClick }: Props
               )}
               {helpline.hours && (
                 <span className="inline-flex items-center gap-1 text-[var(--gp-text-subtle)]">
-                  <Clock className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                  <Clock className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                   <span>{helpline.hours}</span>
                 </span>
               )}

@@ -136,32 +136,198 @@ async function startServer() {
     });
   });
 
-  // --- Auth Status (minimal boolean without exposing seat counts or role limits) ---
+  // --- Auth Status (minimal booleans without exposing seat counts or role limits) ---
   app.get('/api/auth/status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       hasRegisteredUsers: db.usersById.size > 0,
+      hasAdmin: db.getAdminCount() > 0,
     });
   });
 
-  // --- Register Account ---
-  app.post('/api/auth/register', (req, res) => {
+  // --- One-Time Initial Administrator Setup (Locks permanently once first Admin exists) ---
+  app.post('/api/auth/bootstrap-admin', (req, res) => {
+    if (db.getAdminCount() > 0) {
+      return res.status(403).json({
+        success: false,
+        error: 'Initial administrator setup is already complete. Please sign in.',
+      });
+    }
+
     const data = req.body;
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return res.status(400).json({ success: false, error: 'Invalid JSON payload' });
     }
 
-    const { name, email, password, role, trustee_id, centre_id, institution_name, institution_type } =
-      data as {
-        name?: unknown;
-        email?: unknown;
-        password?: unknown;
-        role?: unknown;
-        trustee_id?: unknown;
-        centre_id?: unknown;
-        institution_name?: unknown;
-        institution_type?: unknown;
-      };
+    const { name, email, password } = data as {
+      name?: unknown;
+      email?: unknown;
+      password?: unknown;
+    };
+
+    if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
+      return res.status(400).json({
+        success: false,
+        error: 'Full name must be between 2 and 100 characters.',
+      });
+    }
+
+    if (
+      typeof email !== 'string' ||
+      email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: 'Enter a valid email address.',
+      });
+    }
+
+    if (typeof password !== 'string' || password.length < 8 || password.length > 1024) {
+      return res.status(400).json({
+        success: false,
+        error: 'Password must be between 8 and 1024 characters.',
+      });
+    }
+
+    try {
+      const storedUser = db.createUser(name, email, password, 'admin', null, null, null, null);
+      const token = createSessionForUser(storedUser.user_id);
+      const user = toPublicUser(storedUser);
+      db.addAuditLog('INITIAL_ADMIN_PROVISIONED', user.email);
+
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(201).json({
+        success: true,
+        token,
+        user,
+      });
+    } catch (err) {
+      return res.status(400).json({
+        success: false,
+        error: err instanceof Error ? err.message : 'Initial setup failed',
+      });
+    }
+  });
+
+  // --- Public Self-Registration Disabled (Trustees & accounts are registered by Administrator) ---
+  app.post('/api/auth/register', (_req, res) => {
+    return res.status(403).json({
+      success: false,
+      error:
+        'Public registration is disabled. Only an Administrator can register trustees and examination accounts.',
+    });
+  });
+
+  // --- Administrator-Only: List & Register Trustees ---
+  app.get('/api/admin/trustees', requireRoles('admin'), (_req, res) => {
+    const trustees = Array.from(db.usersById.values())
+      .filter((u) => u.role === 'trustee')
+      .sort((a, b) => (a.trustee_id ?? 99) - (b.trustee_id ?? 99))
+      .map((u) => ({
+        user_id: u.user_id,
+        name: u.name,
+        email: u.email,
+        trustee_id: u.trustee_id,
+        created_at: u.created_at,
+      }));
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      success: true,
+      trustees,
+    });
+  });
+
+  app.post('/api/admin/trustees', requireRoles('admin'), (req, res) => {
+    const data = req.body;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return res.status(400).json({ success: false, error: 'Invalid JSON payload' });
+    }
+
+    const { name, email, password } = data as {
+      name?: unknown;
+      email?: unknown;
+      password?: unknown;
+    };
+
+    if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
+      return res.status(400).json({
+        success: false,
+        error: 'Trustee name must be between 2 and 100 characters.',
+      });
+    }
+
+    if (
+      typeof email !== 'string' ||
+      email.trim().length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: 'Enter a valid trustee email address.',
+      });
+    }
+
+    if (typeof password !== 'string' || password.length < 8 || password.length > 1024) {
+      return res.status(400).json({
+        success: false,
+        error: 'Trustee password must be between 8 and 1024 characters.',
+      });
+    }
+
+    const available = db.getAvailableTrusteeSlots();
+    if (available.length === 0) {
+      return res.status(409).json({
+        success: false,
+        error: 'Trustee registration is currently closed.',
+      });
+    }
+
+    try {
+      const stored = db.createUser(name, email, password, 'trustee', available[0], null, null, null);
+      const user = toPublicUser(stored);
+      db.addAuditLog(
+        'TRUSTEE_REGISTERED_BY_ADMIN',
+        `${user.email} | T${user.trustee_id} | by ${req.currentUser!.email}`
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(201).json({
+        success: true,
+        trustee: {
+          user_id: stored.user_id,
+          name: stored.name,
+          email: stored.email,
+          trustee_id: stored.trustee_id,
+          created_at: stored.created_at,
+        },
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Trustee registration failed';
+      const status = message.includes('already') || message.includes('closed') ? 409 : 400;
+      return res.status(status).json({
+        success: false,
+        error: message,
+      });
+    }
+  });
+
+  // --- Administrator-Only: Register Examination Centre or Co-Administrator Account ---
+  app.post('/api/admin/accounts', requireRoles('admin'), (req, res) => {
+    const data = req.body;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return res.status(400).json({ success: false, error: 'Invalid JSON payload' });
+    }
+
+    const { name, email, password, role, centre_id, institution_name, institution_type } = data as {
+      name?: unknown;
+      email?: unknown;
+      password?: unknown;
+      role?: unknown;
+      centre_id?: unknown;
+      institution_name?: unknown;
+      institution_type?: unknown;
+    };
 
     if (typeof name !== 'string' || name.trim().length < 2 || name.trim().length > 100) {
       return res.status(400).json({
@@ -200,13 +366,11 @@ async function startServer() {
     let resolvedInstitutionName: string | null = null;
     let resolvedInstitutionType: InstitutionType | null = null;
 
-    if (role === 'admin') {
-      if (db.getAdminCount() >= MAX_ADMIN_USERS) {
-        return res.status(409).json({
-          success: false,
-          error: 'Administrator registration is closed.',
-        });
-      }
+    if (role === 'admin' && db.getAdminCount() >= MAX_ADMIN_USERS) {
+      return res.status(409).json({
+        success: false,
+        error: 'Administrator registration is currently closed.',
+      });
     }
 
     if (role === 'trustee') {
@@ -214,27 +378,10 @@ async function startServer() {
       if (available.length === 0) {
         return res.status(409).json({
           success: false,
-          error: 'Trustee registration is closed.',
+          error: 'Trustee registration is currently closed.',
         });
       }
-      if (trustee_id === undefined || trustee_id === null || trustee_id === '') {
-        resolvedTrusteeId = available[0];
-      } else {
-        const parsed = Number(trustee_id);
-        if (!Number.isInteger(parsed) || parsed < 1 || parsed > MAX_TRUSTEE_USERS) {
-          return res.status(400).json({
-            success: false,
-            error: 'Invalid trustee selection.',
-          });
-        }
-        if (!available.includes(parsed)) {
-          return res.status(409).json({
-            success: false,
-            error: 'Requested trustee seat is unavailable.',
-          });
-        }
-        resolvedTrusteeId = parsed;
-      }
+      resolvedTrusteeId = available[0];
     }
 
     if (role === 'centre') {
@@ -245,7 +392,7 @@ async function startServer() {
       ) {
         return res.status(400).json({
           success: false,
-          error: 'Enter your College, University, or Institute name (2–120 characters).',
+          error: 'Enter the College, University, or Institute name (2–120 characters).',
         });
       }
       resolvedInstitutionName = institution_name.trim();
@@ -278,30 +425,21 @@ async function startServer() {
         resolvedInstitutionName,
         resolvedInstitutionType
       );
-      const token = createSessionForUser(storedUser.user_id);
       const user = toPublicUser(storedUser);
-
       db.addAuditLog(
-        'ACCOUNT_REGISTERED',
+        'ACCOUNT_PROVISIONED_BY_ADMIN',
         `${user.email} | role=${user.role}${user.trustee_id ? ` | T${user.trustee_id}` : ''}${
-          user.centre_id ? ` | ${user.centre_id} (${user.institution_name} · ${user.institution_type})` : ''
-        }`
+          user.centre_id ? ` | ${user.centre_id}` : ''
+        } | by ${req.currentUser!.email}`
       );
-
       res.setHeader('Cache-Control', 'no-store');
       return res.status(201).json({
         success: true,
-        token,
         user,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Account registration failed';
-      const status =
-        message.includes('already exists') ||
-        message.includes('already assigned') ||
-        message.includes('Maximum')
-          ? 409
-          : 400;
+      const status = message.includes('already') || message.includes('closed') ? 409 : 400;
       return res.status(status).json({
         success: false,
         error: message,

@@ -15,10 +15,11 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={() => void install()}
-        className="gp-pop-btn h-9 px-3 rounded-lg border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        className="gp-pop-btn h-9 px-2.5 sm:px-3 rounded-lg border border-[var(--gp-accent)]/50 bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
       >
-        <Download className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
-        <span>Install App</span>
+        <Download className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
+        <span className="sm:hidden">Install</span>
+        <span className="hidden sm:inline">Install App</span>
       </button>
     );
   }
@@ -28,10 +29,11 @@ export function PWAInstallButton() {
       <button
         type="button"
         onClick={() => setShowGuide(true)}
-        className="gp-pop-btn h-9 px-3 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-[var(--gp-text-muted)] hover:text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+        className="gp-pop-btn h-9 px-2.5 sm:px-3 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-well)] hover:border-[var(--gp-accent)] text-[var(--gp-text-muted)] hover:text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
       >
-        <Smartphone className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
-        <span>{isIOS ? 'Install on iOS' : 'Get App'}</span>
+        <Smartphone className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
+        <span className="sm:hidden">App</span>
+        <span className="hidden sm:inline">{isIOS ? 'Install on iOS' : 'Get App'}</span>
       </button>
 
       {showGuide && (

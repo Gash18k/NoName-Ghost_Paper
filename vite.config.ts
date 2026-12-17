@@ -30,8 +30,8 @@ export default defineConfig(() => {
           short_name: 'GhostPaper',
           description:
             'Cryptographic examination custody, trustee quorum release, and offline paper retrieval.',
-          theme_color: '#201D1A',
-          background_color: '#161412',
+          theme_color: '#F7FAF8',
+          background_color: '#F7FAF8',
           display: 'standalone',
           start_url: '/',
           scope: '/',

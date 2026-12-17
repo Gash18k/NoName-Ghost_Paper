@@ -413,16 +413,16 @@ class PersistentStore {
 
     if (role === 'admin') {
       if (this.getAdminCount() >= MAX_ADMIN_USERS) {
-        throw new Error(`Maximum of ${MAX_ADMIN_USERS} Administrator accounts allowed.`);
+        throw new Error('Administrator registration is currently closed.');
       }
     }
 
     if (role === 'trustee') {
       if (trusteeId === null || !Number.isInteger(trusteeId) || trusteeId < 1 || trusteeId > MAX_TRUSTEE_USERS) {
-        throw new Error(`Trustee slot must be between 1 and ${MAX_TRUSTEE_USERS}.`);
+        throw new Error('Invalid trustee assignment.');
       }
       if (this.isTrusteeSlotClaimed(trusteeId)) {
-        throw new Error(`Trustee slot ${trusteeId} is already assigned.`);
+        throw new Error('Requested trustee assignment is already in use.');
       }
     }
 

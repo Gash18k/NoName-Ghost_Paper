@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -15,10 +15,10 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#201D1A" />
+    <meta name="theme-color" content="#F7FAF8" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="GhostPaper" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -32,16 +32,16 @@
       (function () {
         try {
           var t = localStorage.getItem('ghostpaper_theme');
-          if (t === 'light') {
-            document.documentElement.classList.remove('dark');
-          } else {
+          if (t === 'dark') {
             document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
           }
         } catch (e) {}
       })();
     </script>
   </head>
-  <body class="bg-[var(--gp-canvas)] text-[var(--gp-text)] antialiased selection:bg-[var(--gp-accent)]/30 selection:text-[var(--gp-text)]">
+  <body class="bg-[var(--gp-canvas)] text-[var(--gp-text)] antialiased selection:bg-[#1BE32C]/35 selection:text-slate-950">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

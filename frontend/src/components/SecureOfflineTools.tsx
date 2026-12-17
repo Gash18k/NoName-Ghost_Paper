@@ -362,7 +362,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
       <div className="gp-surface-card rounded-2xl p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[var(--gp-wood-tint)] border border-[var(--gp-accent)]/45 flex items-center justify-center text-[var(--gp-accent)]">
+            <div className="w-10 h-10 rounded-xl bg-[var(--gp-wood-tint)] border border-[var(--gp-accent)]/45 flex items-center justify-center text-[var(--gp-accent-ink)]">
               {isOffline ? <WifiOff className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
             </div>
             <div>
@@ -394,7 +394,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
               {isOffline ? (
                 <WifiOff className="w-4 h-4 text-[var(--gp-warn)]" />
               ) : (
-                <Wifi className="w-4 h-4 text-[var(--gp-accent)]" />
+                <Wifi className="w-4 h-4 text-[var(--gp-accent-ink)]" />
               )}
               <span>
                 {browserOffline
@@ -451,7 +451,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
                 &le;200-byte authorization file bound to your account password and scheduled time.
               </p>
             </div>
-            <HardDriveDownload className="w-5 h-5 text-[var(--gp-accent)]" />
+            <HardDriveDownload className="w-5 h-5 text-[var(--gp-accent-ink)]" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -612,7 +612,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
                 <div className="gp-pop-tile rounded-xl bg-[var(--gp-well)] border border-[var(--gp-border)] px-4 py-2.5 flex items-center justify-between gap-3 text-xs">
                   <div className="space-y-0.5">
                     <div className="text-[var(--gp-text-subtle)] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                      <Clock className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                       <span>Registered Unlock Time</span>
                     </div>
                     <div className="font-mono font-semibold text-[var(--gp-text)] tabular-nums">
@@ -643,7 +643,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
             <div className="gp-pop-tile rounded-xl bg-[var(--gp-well)] border border-[var(--gp-border)] p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[var(--gp-text)]">
-                  <FileKey2 className="w-4 h-4 text-[var(--gp-accent)]" />
+                  <FileKey2 className="w-4 h-4 text-[var(--gp-accent-ink)]" />
                   <span>Authorization Token / .gpauth File (Strict Max 200 Bytes)</span>
                 </div>
                 <span
@@ -703,7 +703,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
                   onClick={() => fileInputRef.current?.click()}
                   className="gp-pop-btn px-3.5 py-2 rounded-lg border border-[var(--gp-border)] bg-[var(--gp-surface)] hover:border-[var(--gp-accent)] text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                  <Upload className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                   <span>Upload .gpauth (&le;200 B)</span>
                 </button>
 
@@ -713,7 +713,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
                   onClick={handleDownloadTokenFile}
                   className="gp-pop-btn px-3.5 py-2 rounded-lg border border-[var(--gp-accent)]/50 bg-[var(--gp-wood-tint)] hover:border-[var(--gp-accent)] disabled:opacity-40 text-[var(--gp-text)] text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-[var(--gp-accent)]" />
+                  <Download className="w-3.5 h-3.5 text-[var(--gp-accent-ink)]" />
                   <span>Download .gpauth ({tokenBytes} B)</span>
                 </button>
 
@@ -733,7 +733,7 @@ export function SecureOfflineTools({ user, papers, offlineOnly = false }: Props)
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-[var(--gp-border)] text-[11px]">
                   <div>
                     <div className="text-[var(--gp-text-subtle)]">Protocol</div>
-                    <div className="font-mono font-semibold text-[var(--gp-accent)]">
+                    <div className="font-mono font-semibold text-[var(--gp-accent-ink)]">
                       {parsedTokenPreview.version} · HMAC-SHA256
                     </div>
                   </div>

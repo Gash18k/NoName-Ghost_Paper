@@ -5,12 +5,12 @@ export type ThemeMode = 'dark' | 'light';
 const THEME_STORAGE_KEY = 'ghostpaper_theme';
 
 function readInitialTheme(): ThemeMode {
-  if (typeof document === 'undefined') return 'dark';
+  if (typeof document === 'undefined') return 'light';
   if (document.documentElement.classList.contains('dark')) {
     return 'dark';
   }
   const saved = localStorage.getItem(THEME_STORAGE_KEY);
-  return saved === 'light' ? 'light' : 'dark';
+  return saved === 'dark' ? 'dark' : 'light';
 }
 
 export function useTheme() {
@@ -30,7 +30,7 @@ export function useTheme() {
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', theme === 'dark' ? '#201D1A' : '#F3F1ED');
+      metaTheme.setAttribute('content', theme === 'dark' ? '#0A0F0C' : '#F7FAF8');
     }
   }, [theme]);
 
