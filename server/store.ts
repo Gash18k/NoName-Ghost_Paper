@@ -123,7 +123,9 @@ export function verifyPassword(storedHash: string, password: string): boolean {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 const DB_FILE = path.join(DATA_DIR, 'ghostpaper-db.json');
 
 // File-persisted store (max 2 admins, 5 trustees, unlimited institution centres)

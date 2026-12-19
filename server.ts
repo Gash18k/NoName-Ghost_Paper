@@ -2,7 +2,6 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import {
   authenticate,
   createSessionForUser,
@@ -54,7 +53,57 @@ function checkOfflineEligibility(
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  // Baseline security headers (without blocking iframe embedding inside external portals)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
+    next();
+  });
+
+  // Optional CORS for decoupled frontends (e.g., Vercel, Netlify, Capacitor, desktop wrappers)
+  const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (allowedOrigins.length > 0) {
+    const allowAll = allowedOrigins.includes('*');
+    app.use('/api', (req, res, next) => {
+      const origin = req.headers.origin;
+      if (origin && (allowAll || allowedOrigins.includes(origin))) {
+        res.setHeader('Access-Control-Allow-Origin', allowAll ? '*' : origin);
+        if (!allowAll) {
+          res.setHeader('Vary', 'Origin');
+        }
+        res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+        res.setHeader('Access-Control-Max-Age', '86400');
+      }
+      if (req.method === 'OPTIONS') {
+        return res.status(204).end();
+      }
+      next();
+    });
+  }
+
   app.use(express.json({ limit: '2mb' }));
+
+  // --- Health Checks (for Docker, Cloud Run, Render, Railway, Kubernetes, Nginx) ---
+  const healthHandler = (_req: express.Request, res: express.Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      status: 'ok',
+      service: 'GhostPaper',
+      uptime_sec: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  };
+  app.get('/healthz', healthHandler);
+  app.get('/api/health', healthHandler);
 
   // --- System Status (Public, without revealing account limits) ---
   app.get('/api/status', (_req, res) => {
@@ -1193,7 +1242,11 @@ async function startServer() {
   });
 
   // --- Frontend Mounting (Vite dev middleware or built dist/) ---
-  if (process.env.NODE_ENV !== 'production') {
+  const serveStatic =
+    process.env.NODE_ENV === 'production' || process.env.SERVE_STATIC === 'true';
+
+  if (!serveStatic) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
@@ -1201,6 +1254,10 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
+    app.use('/api', (_req, res) => {
+      res.status(404).json({ success: false, error: 'API route not found' });
+    });
+
     const distDir = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
@@ -1208,15 +1265,30 @@ async function startServer() {
       if (fs.existsSync(indexFile)) {
         res.sendFile(indexFile);
       } else {
-        res.status(404).send('Build output not found');
+        res.status(404).send('Build output not found. Run "npm run build" first.');
       }
     });
   }
 
-  const PORT = 3000;
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`GhostPaper server listening on http://0.0.0.0:${PORT}`);
+  const parsedPort = Number(process.env.PORT);
+  const PORT = Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 3000;
+  const HOST = process.env.HOST?.trim() || '0.0.0.0';
+
+  const server = app.listen(PORT, HOST, () => {
+    console.log(
+      `GhostPaper server listening on http://${HOST}:${PORT} (${serveStatic ? 'production' : 'development'})`
+    );
   });
+
+  const shutdown = (signal: string) => {
+    console.log(`Received ${signal}; shutting down GhostPaper server...`);
+    server.close(() => {
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

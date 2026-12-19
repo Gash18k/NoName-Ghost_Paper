@@ -1,303 +1,152 @@
-﻿# GhostPaper — Secure Examination Management System
+# GhostPaper — Secure Examination Vault
 
-**Team NoName | VertechX 14.0 | 24-Hour Hackathon 2026**
+GhostPaper is a full-stack **Node.js + Express + React (Vite + PWA)** platform for cryptographic examination paper custody, trustee quorum approvals, timed release, forensic leak tracing, and offline vault access (`<= 200`-byte `.gpauth` HMAC-SHA256 authorization tokens + Web Crypto AES-256-GCM decryption).
 
-## Overview
+## Architecture
 
-GhostPaper is a secure examination management prototype designed
-to reduce question paper leakage, prevent unauthorized access,
-and assist in identifying potential sources of leaked papers.
+- **Frontend:** React 19, TypeScript, Tailwind CSS v4, Vite, Installable PWA (`frontend/` → `dist/`)
+- **Backend:** Express.js API server with AES-256-GCM encryption, 3-of-5 Shamir Secret Sharing over GF(256), scrypt password hashing, TF-IDF leak tracing, and persistent JSON store (`server.ts`, `server/` → `dist-server/server.mjs`)
+- **Offline Data Store:** `paper_generation/` (bundled question bank & manifest papers)
+- **Runtime Persistence:** Stored in `DATA_DIR` (defaults to `./data`), containing `ghostpaper-db.json`, `share_storage.key`, and `offline_signing.key`
 
-The system integrates automated question paper generation,
-cryptographic protection, trustee-based authorization,
-time-controlled release, and intelligent leak investigation.
+---
 
-## Problem Statement
+## Local Development
 
-Traditional examination systems face challenges such as:
-
-- Question paper leakage before examinations.
-- Unauthorized access to confidential examination materials.
-- Dependence on centralized authorization.
-- Difficulty tracing the source of leaked questions.
-- Unreliable network connectivity at examination centres.
-
-## Proposed Solution
-
-GhostPaper combines cryptography, automated paper generation,
-authenticated access control and text similarity analysis
-within a unified examination management platform.
-
-## Key Features
-
-| Feature | Implementation |
-|---|---|
-| Question Bank | 3,000 synthetic questions |
-| Paper Generation | 500 unique examination papers |
-| Paper Size | 90 questions per generated paper |
-| Encryption | AES-256-GCM |
-| Secret Sharing | Shamir 3-of-5 threshold |
-| Authentication | Password hashing and session tokens |
-| Access Control | Administrator, Trustee and Centre roles |
-| Timed Release | Server-enforced examination schedule |
-| Leak Investigation | Question matching and source ranking |
-| Audit Logging | Security and operational event records |
-| Offline Authorization | 68-byte HMAC-SHA256 token |
-| Payload Budget | Maximum 200 bytes |
-| Database | SQLite |
-
-## System Architecture
-
-```mermaid
-flowchart TD
-    A[Question Bank - 3000 Questions] --> B[Paper Generation Engine]
-    B --> C[500 Unique Examination Papers]
-    C --> D[AES-256-GCM Encryption]
-    D --> E[Encrypted Paper Storage]
-    D --> F[Shamir Secret Sharing]
-    F --> G[Five Trustee Shares]
-    G --> H[Three Authenticated Approvals]
-    H --> I[Server Time and Centre Verification]
-    E --> I
-    I --> J[Authorized Paper Decryption]
-    J --> K[Assigned Examination Centre]
-    I --> L[Offline Authorization Gateway]
-    M[Leaked Questions] --> N[Leak Investigation Engine]
-    A --> N
-    C --> N
-    N --> O[Potential Source Paper Report]
-    D --> P[Security Audit Logs]
-    H --> P
-    I --> P
-    N --> P
-```
-
-## User Roles
-
-### Administrator
-
-- Create and assign encrypted examination papers.
-- Configure scheduled release times.
-- Monitor trustee approval status.
-- Investigate suspected question paper leaks.
-- Review security audit logs.
-
-### Trustee
-
-- Authenticate using an assigned account.
-- Review examination paper metadata.
-- Submit individual paper release approvals.
-- Prevent duplicate approvals.
-
-### Examination Centre
-
-- View assigned examination papers.
-- Retrieve papers after the scheduled release time.
-- Retrieve papers only after three authenticated approvals.
-- Generate compact authorization tokens.
-- Cache authorization metadata and verify it after reconnection.
-
-## Technology Stack
-
-### Frontend
-
-- React
-- TypeScript
-- Vite
-- Tailwind CSS
-- Lucide React
-
-### Backend
-
-- Python
-- Flask
-- SQLite
-- Cryptography
-- PyCryptodome
-
-### Leak Investigation
-
-- NumPy
-- Scikit-learn
-- RapidFuzz
-- Text similarity analysis
-
-### Development Tools
-
-- Visual Studio Code
-- Git
-- GitHub
-- PowerShell
-
-## Installation and Setup
-
-### Prerequisites
-
-- Python 3.13
-- Node.js and npm
-- Git
-
-### 1. Clone the Repository
+**Requirements:** Node.js 20+ (Node 22+ recommended)
 
 ```bash
-git clone -b integration https://github.com/subhashgowdaa/NoName-VertechX-14.git
-cd NoName-VertechX-14
+npm install
+npm run dev
 ```
 
-### 2. Configure the Python Environment
+Open `http://localhost:3000`.
 
-Windows PowerShell:
+---
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+## Build & Production Run (Any Node.js Host / VPS)
+
+```bash
+npm install
+npm run build:all
+NODE_ENV=production PORT=3000 DATA_DIR=/var/lib/ghostpaper/data npm run start:bundle
 ```
 
-### 3. Provision Demo Accounts
+*(On Node 22+, you can also run `NODE_ENV=production npm start` directly against `server.ts`.)*
 
-```powershell
-.\.venv\Scripts\python.exe provision_users.py
+Health check endpoints:
+- `GET /healthz`
+- `GET /api/health`
+
+---
+
+## Environment Variables
+
+Copy `.env.example` to `.env` and configure as needed:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `NODE_ENV` | `development` | Set to `production` to serve built `dist/` static files without Vite |
+| `PORT` | `3000` | HTTP port injected by your host or reverse proxy |
+| `HOST` | `0.0.0.0` | Bind address |
+| `DATA_DIR` | `./data` | Directory for persisted database & auto-generated keys (mount a persistent volume here) |
+| `CORS_ORIGINS` | *(empty)* | Comma-separated allowed origins when deploying the frontend separately (e.g. `https://app.example.com`) |
+| `SHARE_STORAGE_KEY_HEX` | *(auto-generated)* | Optional 64-char hex (32-byte) key for encrypting stored trustee shares |
+| `OFFLINE_SIGNING_KEY_HEX` | *(auto-generated)* | Optional 64-char hex (32-byte) key for signing `<= 200`-byte `.gpauth` tokens |
+| `VITE_API_BASE_URL` | *(empty)* | Optional frontend build-time API URL when hosting `dist/` separately from the backend |
+
+Generate 32-byte hex keys cleanly with:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-Configure strong passwords when prompted.
+---
 
-Demo account identifiers:
+## Deploy Anywhere
 
-- admin@ghostpaper.test
-- trustee1@ghostpaper.test
-- trustee2@ghostpaper.test
-- trustee3@ghostpaper.test
-- trustee4@ghostpaper.test
-- trustee5@ghostpaper.test
-- centre1@ghostpaper.test
+### 1. Docker / Docker Compose (VPS, Linux, Windows, macOS, NAS)
 
-Passwords are configured locally and are not distributed
-with the repository.
-
-### 4. Start the Backend
-
-Terminal 1:
-
-```powershell
-.\.venv\Scripts\python.exe -m flask --app app run --port 5002
+```bash
+docker compose up --build -d
 ```
 
-### 5. Start the Frontend
+Data persists automatically in the named volume `ghostpaper_data` mounted at `/app/data`.
 
-Terminal 2:
+Or build & run the Docker image directly:
 
-```powershell
-cd frontend
-npm.cmd install
-npm.cmd run dev -- --strictPort
+```bash
+docker build -t ghostpaper .
+docker run -d \
+  --name ghostpaper \
+  -p 3000:3000 \
+  -v ghostpaper_data:/app/data \
+  --restart unless-stopped \
+  ghostpaper
 ```
 
-### 6. Open the Application
+### 2. Render (`render.yaml`)
 
-Frontend: http://localhost:3000
+1. Push this repository to GitHub/GitLab.
+2. In Render, choose **New → Blueprint** and select this repository.
+3. Render automatically creates the Node service, mounts the persistent disk at `/app/data`, and checks `/healthz`.
 
-Backend: http://127.0.0.1:5002
+### 3. Railway (`railway.json`)
 
-## Demonstration Workflow
+1. Push this repository to GitHub.
+2. Create a new Railway project from the repo — Railway automatically uses `Dockerfile` and `railway.json`.
+3. Attach a **Volume** mounted at `/app/data` so accounts, papers, and keys persist across redeploys.
 
-1. Sign in as administrator.
-2. Select a generated examination paper.
-3. Assign the paper to examination centre C001.
-4. Configure the release time.
-5. Sign in separately as three trustees and approve the paper.
-6. Sign in as the assigned examination centre.
-7. Retrieve the paper after the scheduled release time.
-8. Generate and verify the compact authorization token.
-9. Submit sample leaked questions through the administrator portal.
-10. Review the investigation report and security audit logs.
+### 4. Google Cloud Run / Container Platforms
 
-## Security Mechanisms
+```bash
+gcloud run deploy ghostpaper \
+  --source . \
+  --allow-unauthenticated \
+  --set-env-vars NODE_ENV=production,SHARE_STORAGE_KEY_HEX=<64-hex>,OFFLINE_SIGNING_KEY_HEX=<64-hex>
+```
 
-- AES-256-GCM authenticated encryption.
-- Shamir secret sharing with a three-of-five threshold.
-- Encrypted persistent trustee share storage.
-- Scrypt password hashing.
-- Hashed authentication session tokens.
-- Server-side role and centre verification.
-- Server-enforced release time.
-- Duplicate trustee approval prevention.
-- HMAC-SHA256 authorization token verification.
-- Security event logging.
+*(Because Cloud Run containers are stateless by default, provide `SHARE_STORAGE_KEY_HEX` and `OFFLINE_SIGNING_KEY_HEX` or mount a persistent volume at `/app/data`.)*
 
-Private keys and local database files are excluded from Git.
+### 5. Embed Inside Another Web Platform (Separate Frontend + Backend)
 
-## Testing and Validation
+- **Backend:** Deploy the Docker container or Node server and set `CORS_ORIGINS=https://your-portal.example.com`.
+- **Frontend:** Build the static bundle pointing to your backend API:
 
-The following checks passed during prototype development:
+```bash
+VITE_API_BASE_URL=https://api.your-domain.com npm run build
+```
 
-- Authentication and session revocation.
-- Unauthorized role access rejection.
-- Duplicate trustee approval rejection.
-- Insufficient trustee approval rejection.
-- Early examination paper release rejection.
-- Wrong examination centre rejection.
-- Successful authorized paper decryption.
-- Persistent trustee shares across backend restarts.
-- Modified authorization token rejection.
-- Cross-paper authorization token rejection.
-- Authorization payload within the 200-byte limit.
-- TypeScript compilation and frontend production build.
+Upload the generated `dist/` folder to **Vercel**, **Netlify**, **Cloudflare Pages**, **Nginx**, or **S3/CDN**. Because the server does not send `X-Frame-Options: DENY`, GhostPaper can also be embedded inside an internal college portal `<iframe>` over HTTPS.
 
-## Leak Investigation
+### 6. Package as an Android / iOS App (Capacitor)
 
-The investigation engine compares suspected leaked questions
-against the question bank and generated paper assignments.
+A ready-to-use `capacitor.config.json` is included pointing `webDir` to `dist/`. On a local machine with Android Studio (Android) or Xcode (macOS):
 
-It supports:
+```bash
+npm install
+VITE_API_BASE_URL=https://your-deployed-backend.com npm run build
+npm install @capacitor/core @capacitor/cli @capacitor/android
+npx cap add android
+npx cap sync
+npx cap open android
+```
 
-- Exact question matching.
-- Modified question matching.
-- Potential source paper ranking.
-- Mixed-source leak detection.
-- Fabricated question detection.
-- Confidence and evidence reporting.
+From Android Studio, build a signed `.apk` or `.aab`. (Ensure your backend sets `CORS_ORIGINS=https://localhost,capacitor://localhost`.)
 
-Investigation results identify potential source papers,
-not definitive individual responsibility.
+---
 
-## Current Limitations
+## Account Provisioning Security
 
-GhostPaper is a hackathon prototype, not a production-ready
-examination security platform.
+- Public self-registration is disabled (`POST /api/auth/register` returns `403`).
+- On first launch with no administrator, the login page shows a one-time **Set Up Administrator** flow (`POST /api/auth/bootstrap-admin`), which permanently locks once the first Administrator is created.
+- Trustees and Examination Centre operators are registered strictly by signed-in Administrators inside the dashboard.
+- Offline paper vaults work without internet once sealed and saved on-device, requiring the `<= 200`-byte `.gpauth` file, registered UTC exam time, and authorized password.
 
-- Offline authorization currently supports cached tokens and
-  server verification after reconnection.
-- Independent offline paper decryption is not implemented.
-- Offline network behaviour is demonstrated through simulation.
-- Offline authorization tokens do not yet expire.
-- Trustee shares are centrally stored in encrypted form.
-- Audit logs are not independently tamper-proof.
-- Generated question-ID hashes do not authenticate question text.
-- Investigation accuracy depends on the available question bank
-  and the similarity of leaked questions.
-- Testing uses synthetic examination data.
-- Production deployment requires additional security hardening,
-  HTTPS, rate limiting and independent security assessment.
+## Verification
 
-## Future Enhancements
-
-- Independent trustee-controlled key storage.
-- Expiring and revocable authorization tokens.
-- Secure offline delivery mechanisms.
-- Tamper-evident audit logs.
-- Advanced semantic leak investigation.
-- Scalable production infrastructure.
-
-## Team
-
-**Team NoName**
-
-VertechX 14.0 - 24-Hour Hackathon 2026
-
-## Project Vision
-
-To improve examination integrity through secure paper generation,
-controlled distribution, authenticated authorization and
-evidence-based leak investigation.
-
-**GhostPaper — Protect the Paper. Preserve the Integrity.**
+```bash
+npm run lint
+npm test
+npm run build:all
+```

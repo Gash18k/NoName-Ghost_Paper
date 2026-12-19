@@ -4,9 +4,19 @@ import path from 'node:path';
 
 // --- Key Management (persisted local runtime cryptographic keys) ---
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.resolve(process.cwd(), 'data');
 
-function getOrCreateRuntimeKey(filename: string): Buffer {
+function getOrCreateRuntimeKey(filename: string, envVarName: string): Buffer {
+  const envVal = process.env[envVarName]?.trim();
+  if (envVal) {
+    if (!/^[0-9a-fA-F]{64}$/.test(envVal)) {
+      throw new Error(`${envVarName} must be a 64-character hexadecimal string (32 bytes).`);
+    }
+    return Buffer.from(envVal, 'hex');
+  }
+
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const keyPath = path.join(DATA_DIR, filename);
   if (fs.existsSync(keyPath)) {
@@ -21,8 +31,8 @@ function getOrCreateRuntimeKey(filename: string): Buffer {
   return generated;
 }
 
-const shareStorageKey = getOrCreateRuntimeKey('share_storage.key');
-const offlineSigningKey = getOrCreateRuntimeKey('offline_signing.key');
+const shareStorageKey = getOrCreateRuntimeKey('share_storage.key', 'SHARE_STORAGE_KEY_HEX');
+const offlineSigningKey = getOrCreateRuntimeKey('offline_signing.key', 'OFFLINE_SIGNING_KEY_HEX');
 
 // --- GF(2^8) Arithmetic (AES irreducible polynomial x^8 + x^4 + x^3 + x + 1 = 0x11b) ---
 

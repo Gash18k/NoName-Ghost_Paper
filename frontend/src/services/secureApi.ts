@@ -158,6 +158,15 @@ export function setSecureToken(token: string | null) {
   inMemoryToken = token;
 }
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+
+export function resolveApiUrl(path: string): string {
+  if (!API_BASE_URL || /^https?:\/\//i.test(path)) {
+    return path;
+  }
+  return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 export async function secureRequest<T>(
   path: string,
   method = 'GET',
@@ -165,7 +174,7 @@ export async function secureRequest<T>(
 ): Promise<T> {
   const token = getSecureToken();
 
-  const response = await fetch(path, {
+  const response = await fetch(resolveApiUrl(path), {
     method,
     cache: 'no-store',
     headers: {

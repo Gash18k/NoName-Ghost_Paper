@@ -1,0 +1,27 @@
+services:
+  ghostpaper:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ghostpaper
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      DATA_DIR: /app/data
+      CORS_ORIGINS: "${CORS_ORIGINS:-}"
+      SHARE_STORAGE_KEY_HEX: "${SHARE_STORAGE_KEY_HEX:-}"
+      OFFLINE_SIGNING_KEY_HEX: "${OFFLINE_SIGNING_KEY_HEX:-}"
+    volumes:
+      - ghostpaper_data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  ghostpaper_data:

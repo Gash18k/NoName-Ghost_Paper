@@ -1,7 +1,9 @@
 node_modules/
 dist/
+dist-server/
 data/
 keys/
 *.db
 .env
 .DS_Store
+.playwright-cli/

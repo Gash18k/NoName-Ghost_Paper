@@ -1,0 +1,9 @@
+{
+  "appId": "com.ghostpaper.examvault",
+  "appName": "GhostPaper",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
